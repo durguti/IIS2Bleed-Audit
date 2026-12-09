@@ -1,4 +1,4 @@
-#requires -RunAsAdministrator
+# requires -RunAsAdministrator
 # Test-IIS2Bleed.ps1 (revised)
 # Revision: December 2026, edited by Armend Durguti. Tested in a closed test environment (Windows Server).
 #
