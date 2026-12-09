@@ -1,6 +1,10 @@
 #requires -RunAsAdministrator
-# Test-IIS2Bleed.ps1
-# # Revision: December 2026, edited by Armend Durguti
+# Test-IIS2Bleed.ps1 (revised)
+# Revision: December 2026, edited by Armend Durguti. Tested in a closed test environment (Windows Server).
+#
+# DISCLAIMER: Provided as is, without warranty of any kind. The author takes no responsibility
+# for results, misreporting, or any effect on the systems where it is run. Test it first on a
+# non-production (test) server before running it anywhere else.
 # Defensive, read-only local audit for CVE-2026-145705 (iis2bleed).
 # Changes no server configuration. Does not read secret values (machineKey, connection strings).
 # Sends no exploit traffic. The only network activity is the optional HTTP/2 probe
