@@ -1,7 +1,6 @@
 # requires -RunAsAdministrator
-# Test-IIS2Bleed.ps1 (revised)
-# Revision: December 2026, edited by Armend Durguti. Tested in a closed test environment (Windows Server).
-#
+# Test-IIS2Bleed.ps1
+# # Revision: December 2026, edited by Armend Durguti
 # DISCLAIMER: Provided as is, without warranty of any kind. The author takes no responsibility
 # for results, misreporting, or any effect on the systems where it is run. Test it first on a
 # non-production (test) server before running it anywhere else.
@@ -79,6 +78,7 @@ function Get-ShortNameLogEvidence {
     $Partial206 = @{}
     $Samples    = [System.Collections.Generic.List[string]]::new()
     $FileCount  = 0
+    $Skipped    = 0
 
     foreach ($Root in $Roots) {
         if (!(Test-Path -LiteralPath $Root)) { continue }
@@ -93,7 +93,13 @@ function Get-ShortNameLogEvidence {
             $FileCount++
             $Idx = $null
 
-            foreach ($Line in [System.IO.File]::ReadLines($File.FullName)) {
+            $Fs = $null
+            $Reader = $null
+            try {
+            # Open with shared access: IIS keeps the current day's log locked for writing.
+            $Fs = [System.IO.File]::Open($File.FullName, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite -bor [System.IO.FileShare]::Delete)
+            $Reader = New-Object System.IO.StreamReader($Fs)
+            while ($null -ne ($Line = $Reader.ReadLine())) {
 
                 if ($Line.StartsWith("#Fields:")) {
                     $Names = @($Line.Substring(8).Trim() -split ' ')
@@ -128,11 +134,20 @@ function Get-ShortNameLogEvidence {
                     $Partial206[$Ip] = 1 + [int]$Partial206[$Ip]
                 }
             }
+            }
+            catch {
+                $Skipped++
+            }
+            finally {
+                if ($Reader) { $Reader.Dispose() }
+                if ($Fs) { $Fs.Dispose() }
+            }
         }
     }
 
     [pscustomobject]@{
         Files      = $FileCount
+        Skipped    = $Skipped
         Short404Ip = @($Short404.Keys)
         Partial206 = @($Partial206.Keys)
         Overlap    = @($Short404.Keys | Where-Object { $Partial206.ContainsKey($_) })
@@ -520,6 +535,11 @@ else {
 
 # --------------------------------------------------
 # 7. Optional live HTTP/2 probe (opt-in via -ProbeUrls)
+
+if ($Evidence.Skipped -gt 0) {
+    Add-Finding "IIS LOGS" "Unreadable log files" "REVIEW" `
+        "$($Evidence.Skipped) log file(s) could not be read (locked or access denied). Those days were not checked."
+}
 # --------------------------------------------------
 
 foreach ($Url in $ProbeUrls) {
